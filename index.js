@@ -2,21 +2,24 @@
 const express = require('express');
 const app = express();
 const PORT = 3000;
-
+//******nouveau midleware */
+app.use(express.json());
 const annoncesRouter = require('./routes/annonces');
 const categoriesRouter = require('./routes/categories');
 
 app.use('/api/annonces', annoncesRouter);
 app.use('/api/categories', categoriesRouter);
 
-app.get('/', (req, res) => {
+app.get('/',(req, res) => {
 res.json({
 message: 'Bienvenue sur DakarAnnonces !',
 version: '1.0.0',
 routes: [
 'GET /api/annonces',
-'GET /api/annonces?categorie=&ville=&q=&prixMax=',
 'GET /api/annonces/:id',
+'POST /api/annonces',
+'PUT /api/annonces/:id',
+'DELETE /api/annonces/:id',
 'GET /api/categories'
 ]
 });
