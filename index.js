@@ -1,15 +1,28 @@
-// 1. Importer Express
-const express =require ('express') ;
-// 2. C r e r l'application Express
-const app =express() ;
-// 3. D f i n i r le port d' coute
+// index.js
+const express = require('express');
+const app = express();
 const PORT = 3000;
-// 4. D f i n i r notre p r e m i r e route
-app.get ('/', ( req , res ) => {
-res.send ('Bienvenue sur DakarAnnonces !') ;
-}) ;
-// 5. D m a r r e r le serveur
-app.listen ( PORT , () => {
-console.log (` Serveur d m a r r sur http :// localhost :${ PORT } `);
-console.log ('Appuyez sur Ctrl +C pour a r r t e r le serveur ') ;
-}) ;
+
+const annoncesRouter = require('./routes/annonces');
+const categoriesRouter = require('./routes/categories');
+
+app.use('/api/annonces', annoncesRouter);
+app.use('/api/categories', categoriesRouter);
+
+app.get('/', (req, res) => {
+res.json({
+message: 'Bienvenue sur DakarAnnonces !',
+version: '1.0.0',
+routes: [
+'GET /api/annonces',
+'GET /api/annonces?categorie=&ville=&q=&prixMax=',
+'GET /api/annonces/:id',
+'GET /api/categories'
+]
+});
+});
+
+app.listen(PORT, () => {
+console.log(`Serveur démarré sur http://localhost:${PORT}`);
+console.log('Appuyez sur Ctrl+C pour arrêter le serveur');
+});
