@@ -1,159 +1,198 @@
-// routes/annonces.js
+// routes/annonces.js -- Version Lab 4 Complète (Sequelize)
 const express = require('express');
 const router = express.Router();
-const annonces = require('../data/annonces');
-// GET /annonces - Liste avec filtres optionnels
-router.get('/', (req, res) => {
-// Extraire les paramètres de filtrage depuis req.query
+const Annonce = require('../models/Annonce'); // Import du modèle Sequelize
+const { Op } = require('sequelize');         // Import des opérateurs Sequelize
+/**
+ * GET /api/stats : Compter les annonces par catégorie
+ * Retourne une liste de catégories avec le nombre d'annonces pour chacune.
+ */
 
-
-const { categorie, ville, q, prixMax, vendeur } = req.query;
-// Partir de la liste complète, puis filtrer progressivement
-let resultats = [...annonces];
-// Filtre par catégorie (insensible à la casse)
-if (categorie) {
-resultats = resultats.filter(
-a => a.categorie.toLowerCase() === categorie.toLowerCase()
-);
-}
-// Filtre par ville (insensible à la casse)
-if (ville) {
-resultats = resultats.filter(
-a => a.ville.toLowerCase() === ville.toLowerCase()
-);
-}
-// Filtre par mot-clé dans le titre ou la description
-if (q) {
-const motCle = q.toLowerCase();
-resultats = resultats.filter(
-a => a.titre.toLowerCase().includes(motCle) ||
-a.description.toLowerCase().includes(motCle)
-);
-}
-// Filtre par prix maximum
-if (prixMax) {
-resultats = resultats.filter(
-a => a.prix <= parseInt(prixMax)
-);
-}
-if (vendeur) {
-resultats = resultats.filter(
-a => a.vendeur.toLowerCase() === vendeur.toLowerCase()
-);
-}
-// Répondre avec les résultats filtrés
-res.json({
-total: resultats.length,
-filtres: { categorie, ville, q, prixMax },
-annonces: resultats
-});
-});
-// GET /annonces/:id - Récupérer une annonce par ID
-router.get('/:id', (req, res) => {
-const id = parseInt(req.params.id);
-const annonce = annonces.find(a => a.id === id);
-if (!annonce) {
-return res.status(404).json({
-erreur: 'Annonce non trouvée',
-message: `Aucune annonce avec l'identifiant ${id}`
-});
-}
-res.json(annonce);
-});
-
-// POST : Créer une annonce
-router.post('/', (req, res) => {
-    // Vérifie que req.body existe bien (grâce au middleware express.json())
-    const { titre, description, prix, categorie, vendeur, ville } = req.body;
-
-    if (!titre || !prix || !categorie || !vendeur || !ville) {
-        return res.status(400).json({
-            erreur: 'Champs manquants',
-            message: 'titre, prix, categorie, vendeur et ville sont obligatoires'
-        });
-    }
-
-    const nouvelId = annonces.length > 0 ? Math.max(...annonces.map(a => a.id)) + 1 : 1;
-
-    const nouvelleAnnonce = {
-        id: nouvelId,
-        titre: titre.trim(),
-        description: description ? description.trim() : '',
-        prix: parseFloat(prix),
-        categorie: categorie.trim(),
-        vendeur: vendeur.trim(),
-        ville: ville.trim(),
-        date: new Date().toISOString().slice(0, 10)
-    };
-
-    annonces.push(nouvelleAnnonce);
-    res.status(201).json(nouvelleAnnonce);
-});
-
-// routes  annonces .js ( suite -- ajouter après router . post )
-// PUT : Modifier une annonce
-
-// PUT : Modifier (Attention à l'espace dans '/:id ')
-router.put('/:id',(req, res) => {
-    const id = parseInt(req.params.id);
-    const index = annonces.findIndex(a => a.id===id);
-
-    if (index===-1) {
-        return res.status(404).json({
-            erreur: 'Annonce non trouvée',
-            message: `Impossible de modifier l'id ${id}`
-        });
-    }
-
-    const { titre, description, prix, categorie, vendeur, ville } = req.body;
-
-    if (!titre || !prix || !categorie || !vendeur || !ville) {
-        return res.status(400).json({
-            erreur: 'Champs manquants'
-        });
-    }
-
-    annonces[index] = {
-        ...annonces[index], // Garde l'ID et la date
-        titre: titre.trim(),
-        description: description ? description.trim() : '',
-        prix: parseFloat(prix),
-        categorie: categorie.trim(),
-        vendeur: vendeur.trim(),
-        ville: ville.trim()
-    };
-
-    res.json(annonces[index]);
-});
-
-// routes / annonces .js ( suite -- ajouter après router .put)
-// DELETE : Supprimer une annonce
-
-// DELETE : Supprimer une annonce
-router.delete('/:id', (req,res) => {
-    // 1. On récupère l'ID et on le convertit en nombre
-    const id = parseInt(req.params.id);
-
-    // 2. On cherche la position de l'annonce dans le tableau
-    const index=annonces.findIndex(a =>a.id==id);
-
-    // 3. Si l'annonce n'existe pas (index -1), on renvoie une erreur 404
-    if (index === -1) {
-        return res.status(404).json({
-            erreur: 'Annonce non trouvée',
-            message: `Impossible de supprimer : aucune annonce avec l'identifiant ${id}`
-        });
-    }
-
-    // 4. On supprime l'annonce du tableau (splice modifie le tableau original)
-    // [0] permet de récupérer l'objet supprimé car splice renvoie un tableau
-    const annonceSupprimee = annonces.splice(index, 1)[0];
-
-    // 5. On confirme la suppression
-    res.json({
-        message: 'Annonce supprimée avec succès',
-        annonce: annonceSupprimee
+router.get('/stats', async (req, res) => {
+  try {
+    const stats = await Annonce.findAll({
+      // 1. On définit les colonnes à récupérer
+      attributes: [
+        'categorie', 
+        [sequelize.fn('COUNT', sequelize.col('id')), 'total_annonces']
+      ],
+      // 2. On groupe les résultats par nom de catégorie
+      group: ['categorie'],
+      // 3. On trie par le compte décroissant (les plus représentées en premier)
+      order: [[sequelize.literal('total_annonces'), 'DESC']]
     });
+
+    res.json({
+      success: true,
+      donnees: stats
+    });
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
+});
+/**
+ * GET / : Liste des annonces
+ * Gère les filtres (catégorie, ville, prix, recherche), la pagination et le tri.
+ */
+router.get('/', async (req, res) => {
+  try {
+    const { categorie, ville, q, prixMax, page, limite, tri } = req.query;
+
+    // --- 1. Logique de Pagination ---
+    const limitValue = parseInt(limite) || 10; // Nombre d'éléments par page (défaut 10)
+    const pageValue = parseInt(page) || 1;     // Numéro de la page (défaut 1)
+    const offsetValue = (pageValue - 1) * limitValue;
+
+    // --- 2. Construction dynamique du filtre WHERE ---
+    const where = {};
+    if (categorie) where.categorie = categorie;
+    if (ville) where.ville = ville;
+    if (prixMax) where.prix = { [Op.lte]: parseFloat(prixMax) };
+    
+    // Recherche textuelle (Titre ou Description)
+    if (q) {
+      where[Op.or] = [
+        { titre: { [Op.like]: `%${q}%` } },
+        { description: { [Op.like]: `%${q}%` } }
+      ];
+    }
+
+    // --- 3. Logique de Tri ---
+    let ordre = [['id', 'DESC']]; // Tri par défaut : les plus récents en premier
+    if (tri === 'prix_asc') ordre = [['prix', 'ASC']];
+    if (tri === 'prix_desc') ordre = [['prix', 'DESC']];
+    if (tri === 'date_desc') ordre = [['date', 'DESC']];
+
+    // --- 4. Exécution de la requête ---
+    // findAndCountAll est idéal pour la pagination (donne le total + les résultats)
+    const { count, rows } = await Annonce.findAndCountAll({
+      where,
+      limit: limitValue,
+      offset: offsetValue,
+      order: ordre
+    });
+
+    res.json({
+      totalItems: count,
+      totalPages: Math.ceil(count / limitValue),
+      currentPage: pageValue,
+      annonces: rows
+    });
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
 });
 
+/**
+ * GET /:id : Récupérer une annonce par son identifiant unique
+ */
+router.get('/:id', async (req, res) => {
+  try {
+    const annonce = await Annonce.findByPk(req.params.id);
+    if (!annonce) {
+      return res.status(404).json({
+        erreur: 'Annonce non trouvée',
+        message: `Aucune annonce avec l'identifiant ${req.params.id}`
+      });
+    }
+    res.json(annonce);
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
+});
+
+/**
+ * POST / : Créer une nouvelle annonce
+ */
+router.post('/', async (req, res) => {
+  try {
+    const { titre, description, prix, categorie, vendeur, ville } = req.body;
+
+    // Validation des champs obligatoires
+    if (!titre || !prix || !categorie || !vendeur || !ville) {
+      return res.status(400).json({
+        erreur: 'Champs manquants',
+        message: 'titre, prix, categorie, vendeur et ville sont obligatoires'
+      });
+    }
+
+    const nouvelleAnnonce = await Annonce.create({
+      titre,
+      description,
+      prix: parseFloat(prix),
+      categorie,
+      vendeur,
+      ville,
+      date: new Date() // Ajoute la date actuelle automatiquement
+    });
+
+    res.status(201).json(nouvelleAnnonce);
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
+});
+
+/**
+ * PUT /:id : Modifier une annonce existante
+ */
+router.put('/:id', async (req, res) => {
+  try {
+    const annonce = await Annonce.findByPk(req.params.id);
+    if (!annonce) {
+      return res.status(404).json({
+        erreur: 'Annonce non trouvée',
+        message: `Impossible de modifier : aucune annonce avec l'identifiant ${req.params.id}`
+      });
+    }
+
+    const { titre, description, prix, categorie, vendeur, ville } = req.body;
+
+    // Vérification des champs pour la mise à jour
+    if (!titre || !prix || !categorie || !vendeur || !ville) {
+      return res.status(400).json({
+        erreur: 'Champs manquants',
+        message: 'Tous les champs sont requis pour une mise à jour complète (PUT)'
+      });
+    }
+
+    await annonce.update({
+      titre,
+      description,
+      prix: parseFloat(prix),
+      categorie,
+      vendeur,
+      ville
+    });
+
+    res.json(annonce);
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
+});
+
+/**
+ * DELETE /:id : Supprimer une annonce
+ */
+router.delete('/:id', async (req, res) => {
+  try {
+    const annonce = await Annonce.findByPk(req.params.id);
+    if (!annonce) {
+      return res.status(404).json({
+        erreur: 'Annonce non trouvée',
+        message: `Impossible de supprimer : aucune annonce avec l'identifiant ${req.params.id}`
+      });
+    }
+
+    await annonce.destroy();
+    res.json({
+      message: 'Annonce supprimée avec succès',
+      annonce: annonce
+    });
+  } catch (err) {
+    res.status(500).json({ erreur: err.message });
+  }
+});
+
+
+// Exportation du routeur pour index.js
 module.exports = router;

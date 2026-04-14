@@ -1,13 +1,13 @@
 {"name":"dakar-annonces",
 "version":"1.0.0",
-"description":" API de petites annonces pour le campus UCAD ",
-"main":"index.js",
-"scripts":{
-"start":"node index.js",
-"dev":"nodemon index.js"
-},
-"keywords": ["api","annonces","ucad"],
-"author": "love",
-"license": "ISC",
-"dependencies": {"express":"^5.2.1"},
-"devDependencies": {"nodemon":"^3.1.14"}}
+"description":" API de petites annonces pour le campus UCAD "
+,"main":"index.js",
+"scripts":
+    {"start":"node index.js",
+    "dev":"nodemon index.js",
+    "seed":"node db/seed.js"}
+,"keywords":["api","annonces","ucad"],
+"author":"love",
+"license":"ISC",
+"dependencies":{"express":"^5.2.1","sequelize":"^6.37.8","sqlite3":"^6.0.1"},
+"devDependencies":{"nodemon":"^3.1.14"}}
